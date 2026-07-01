@@ -1,3 +1,8 @@
+if (args.Length >= 2 && args[0] == "--healthcheck")
+{
+    Environment.Exit(await RunHealthCheckAsync(args[1]));
+}
+
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.Configure<SleepOps.Services.SleepOpsOptions>(
@@ -39,6 +44,12 @@ app.UseSession();
 app.UseAuthorization();
 
 app.MapStaticAssets();
+app.MapGet("/health", () => Results.Ok(new
+{
+    status = "ok",
+    service = "SleepOps",
+    checkedAt = DateTimeOffset.UtcNow
+}));
 app.MapRazorPages().WithStaticAssets();
 
 app.Run();
@@ -63,5 +74,23 @@ static void ValidateProductionConfiguration(WebApplicationBuilder builder)
     {
         throw new InvalidOperationException(
             "Set DefaultAdmin__Password to a unique password with at least 16 characters before running SleepOps outside Development.");
+    }
+}
+
+static async Task<int> RunHealthCheckAsync(string healthUrl)
+{
+    using var healthClient = new HttpClient
+    {
+        Timeout = TimeSpan.FromSeconds(4)
+    };
+
+    try
+    {
+        var response = await healthClient.GetAsync(healthUrl);
+        return response.IsSuccessStatusCode ? 0 : 1;
+    }
+    catch
+    {
+        return 1;
     }
 }

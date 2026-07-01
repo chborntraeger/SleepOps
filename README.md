@@ -26,6 +26,31 @@ docker compose up -d
 
 The compose setup uses the image published by GitHub Actions and does not build locally. It stores the SQLite database in the named volume `sleepops-data` at `/data/sleepops.db` inside the container. `.env` and local SQLite database files are ignored by git.
 
+Check runtime health:
+
+```bash
+docker compose ps
+docker compose logs --tail=100 sleepops
+curl http://localhost:5387/health
+```
+
+Update on the server:
+
+```bash
+docker compose pull
+docker compose up -d
+docker image prune -f
+```
+
+Back up the SQLite database volume before risky updates:
+
+```bash
+docker compose exec sleepops cp /data/sleepops.db /data/sleepops.backup.db
+docker cp sleepops:/data/sleepops.backup.db ./sleepops.backup.db
+```
+
+Restore a backup by stopping the app, copying the backup into the container volume path and starting again.
+
 The GitHub Actions workflow publishes images to GitHub Container Registry:
 
 ```text
@@ -77,6 +102,8 @@ Users created by an admin must change their temporary password after first login
 When a new Accommodation Request is submitted, every admin user receives an email with the submitted dates, Guest Capacity, Breakfast Provisioning, notes and a link to the Operations Console.
 
 SleepOps detects overlapping non-rejected Accommodation Requests. Conflicting requests are still accepted for manual approval but are marked in lists, calendars and admin notification emails.
+
+The app exposes a public `/health` endpoint for container and reverse-proxy checks.
 
 For Docker or other hosted environments, set the public portal link with an environment variable:
 
