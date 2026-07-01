@@ -20,10 +20,11 @@ Copy `.env.example` to `.env` and adjust the values:
 
 ```bash
 cp .env.example .env
-docker compose up --build
+docker compose pull
+docker compose up -d
 ```
 
-The compose setup stores the SQLite database in the named volume `sleepops-data` at `/data/sleepops.db` inside the container. `.env` and local SQLite database files are ignored by git.
+The compose setup uses the image published by GitHub Actions and does not build locally. It stores the SQLite database in the named volume `sleepops-data` at `/data/sleepops.db` inside the container. `.env` and local SQLite database files are ignored by git.
 
 The GitHub Actions workflow publishes images to GitHub Container Registry:
 

@@ -1,9 +1,6 @@
 services:
   sleepops:
-    image: ${SLEEPOPS_IMAGE:-sleepops:local}
-    build:
-      context: .
-      dockerfile: Dockerfile
+    image: ${SLEEPOPS_IMAGE}
     container_name: sleepops
     restart: unless-stopped
     ports:
