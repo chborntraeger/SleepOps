@@ -14,6 +14,29 @@ dotnet run
 
 Then open the URL printed by .NET, for example `http://localhost:5387`.
 
+## Docker
+
+Copy `.env.example` to `.env` and adjust the values:
+
+```bash
+cp .env.example .env
+docker compose up --build
+```
+
+The compose setup stores the SQLite database in the named volume `sleepops-data` at `/data/sleepops.db` inside the container. `.env` and local SQLite database files are ignored by git.
+
+The GitHub Actions workflow publishes images to GitHub Container Registry:
+
+```text
+ghcr.io/<owner>/<repository>
+```
+
+Use the published image with compose by setting `SLEEPOPS_IMAGE`, for example:
+
+```bash
+SLEEPOPS_IMAGE=ghcr.io/<owner>/<repository>:latest
+```
+
 ## Configuration
 
 The default admin and mail settings are configured in `appsettings.json`:

@@ -1,0 +1,29 @@
+services:
+  sleepops:
+    image: ${SLEEPOPS_IMAGE:-sleepops:local}
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: sleepops
+    restart: unless-stopped
+    ports:
+      - "${SLEEPOPS_PORT:-5387}:8080"
+    environment:
+      ASPNETCORE_ENVIRONMENT: "${ASPNETCORE_ENVIRONMENT:-Production}"
+      ASPNETCORE_URLS: "http://+:8080"
+      SleepOps__DatabasePath: "${SLEEPOPS_DATABASE_PATH:-/data/sleepops.db}"
+      DefaultAdmin__Email: "${DEFAULT_ADMIN_EMAIL}"
+      DefaultAdmin__Password: "${DEFAULT_ADMIN_PASSWORD}"
+      Mail__Host: "${MAIL_HOST}"
+      Mail__Port: "${MAIL_PORT:-587}"
+      Mail__EnableSsl: "${MAIL_ENABLE_SSL:-true}"
+      Mail__Username: "${MAIL_USERNAME}"
+      Mail__Password: "${MAIL_PASSWORD}"
+      Mail__SenderEmail: "${MAIL_SENDER_EMAIL}"
+      Mail__SenderName: "${MAIL_SENDER_NAME:-SleepOps}"
+      Mail__PortalUrl: "${MAIL_PORTAL_URL}"
+    volumes:
+      - sleepops-data:/data
+
+volumes:
+  sleepops-data:
