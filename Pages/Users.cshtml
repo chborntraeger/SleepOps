@@ -52,8 +52,8 @@
     <div class="panel">
         <p class="eyebrow">Mail Handling</p>
         <h2>Credential delivery</h2>
-        <p>New users receive their initial password by email. If SMTP is not configured, SleepOps writes the email to the development log instead.</p>
-        <p>Password values are only visible during provisioning and reset; the database stores PBKDF2 hashes.</p>
+        <p>New users receive their initial password by email and must change it after first login. If SMTP is not configured, SleepOps writes the email to the development log instead.</p>
+        <p>Password values are only visible during provisioning and reset; the database stores PBKDF2 hashes and reset tokens are stored hashed.</p>
     </div>
 </section>
 

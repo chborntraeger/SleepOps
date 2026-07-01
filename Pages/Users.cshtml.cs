@@ -87,7 +87,7 @@ public sealed class UsersModel : PageModel
         var user = await _users.FindByIdAsync(ResetInput.UserId);
         if (user is not null)
         {
-            await _users.SetPasswordAsync(user.Id, ResetInput.NewPassword);
+            await _users.SetPasswordAsync(user.Id, ResetInput.NewPassword, mustChangePassword: true);
             await _mailer.SendPasswordResetAsync(user, ResetInput.NewPassword);
             StatusMessage = $"Password for {user.Email} updated and sent.";
         }

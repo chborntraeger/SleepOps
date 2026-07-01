@@ -20,6 +20,8 @@ builder.Services.AddSingleton<SleepOps.Services.BookingRepository>();
 builder.Services.AddSingleton<SleepOps.Services.UserRepository>();
 builder.Services.AddSingleton<SleepOps.Services.UserMailer>();
 
+ValidateProductionConfiguration(builder);
+
 var app = builder.Build();
 
 await app.Services.GetRequiredService<SleepOps.Services.BookingRepository>().InitializeAsync();
@@ -40,3 +42,26 @@ app.MapStaticAssets();
 app.MapRazorPages().WithStaticAssets();
 
 app.Run();
+
+static void ValidateProductionConfiguration(WebApplicationBuilder builder)
+{
+    var adminPassword = builder.Configuration["DefaultAdmin:Password"];
+    if (builder.Environment.IsDevelopment())
+    {
+        return;
+    }
+
+    var forbiddenPasswords = new HashSet<string>(StringComparer.Ordinal)
+    {
+        "",
+        "ChangeMe-Admin-2026",
+        "SleepOps-Dev-Admin-2026",
+        "replace-with-a-long-random-password"
+    };
+
+    if (adminPassword is null || forbiddenPasswords.Contains(adminPassword) || adminPassword.Length < 16)
+    {
+        throw new InvalidOperationException(
+            "Set DefaultAdmin__Password to a unique password with at least 16 characters before running SleepOps outside Development.");
+    }
+}

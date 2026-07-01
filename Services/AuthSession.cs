@@ -7,6 +7,7 @@ public static class AuthSession
     private const string UserIdKey = "SleepOps.UserId";
     private const string UserEmailKey = "SleepOps.UserEmail";
     private const string UserRoleKey = "SleepOps.UserRole";
+    private const string MustChangePasswordKey = "SleepOps.MustChangePassword";
 
     public static bool IsAuthenticated(HttpContext httpContext)
     {
@@ -28,11 +29,22 @@ public static class AuthSession
         return httpContext.Session.GetString(UserEmailKey);
     }
 
+    public static bool MustChangePassword(HttpContext httpContext)
+    {
+        return httpContext.Session.GetString(MustChangePasswordKey) == "true";
+    }
+
+    public static void MarkPasswordChanged(HttpContext httpContext)
+    {
+        httpContext.Session.SetString(MustChangePasswordKey, "false");
+    }
+
     public static void SignIn(HttpContext httpContext, AppUser user)
     {
         httpContext.Session.SetInt32(UserIdKey, user.Id);
         httpContext.Session.SetString(UserEmailKey, user.Email);
         httpContext.Session.SetString(UserRoleKey, user.Role.ToString());
+        httpContext.Session.SetString(MustChangePasswordKey, user.MustChangePassword ? "true" : "false");
     }
 
     public static void SignOut(HttpContext httpContext)
@@ -40,5 +52,6 @@ public static class AuthSession
         httpContext.Session.Remove(UserIdKey);
         httpContext.Session.Remove(UserEmailKey);
         httpContext.Session.Remove(UserRoleKey);
+        httpContext.Session.Remove(MustChangePasswordKey);
     }
 }

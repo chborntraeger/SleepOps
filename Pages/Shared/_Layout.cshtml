@@ -48,6 +48,9 @@
                                 @AuthSession.GetEmail(Context)
                             </li>
                             <li class="nav-item">
+                                <a class="nav-link" asp-area="" asp-page="/ChangePassword">Password</a>
+                            </li>
+                            <li class="nav-item">
                                 <form method="post" asp-page="/Login" asp-page-handler="Logout">
                                     <button class="btn btn-outline-light btn-sm" type="submit">Sign out</button>
                                 </form>

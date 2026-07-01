@@ -48,7 +48,7 @@ The default admin and mail settings are configured in `appsettings.json`:
 },
 "DefaultAdmin": {
   "Email": "admin@sleepops.local",
-  "Password": "ChangeMe-Admin-2026"
+  "Password": ""
 },
 "Mail": {
   "Host": "",
@@ -62,7 +62,13 @@ The default admin and mail settings are configured in `appsettings.json`:
 }
 ```
 
-The default admin is created automatically on startup if no user with that email exists. Change the default password before using the app for anything beyond local fun.
+The default admin is created automatically on startup if no user with that email exists. In Production, `DefaultAdmin__Password` must be set through environment configuration and must not use the sample values from the repository. SleepOps fails fast if this is missing or too short.
+
+For Docker, set the password in `.env`:
+
+```bash
+DEFAULT_ADMIN_PASSWORD=<a-long-random-password>
+```
 
 If `Mail:Host` is empty, SleepOps writes outgoing emails to the development log. Once SMTP is configured, new-user, password-reset and admin approval notification emails are sent through SMTP. Passwords are only emailed during creation/reset; the database stores PBKDF2 password hashes.
 

@@ -1,4 +1,5 @@
 using System.Security.Cryptography;
+using System.Text;
 
 namespace SleepOps.Services;
 
@@ -39,5 +40,26 @@ public sealed class PasswordHasher
             expectedKey.Length);
 
         return CryptographicOperations.FixedTimeEquals(actualKey, expectedKey);
+    }
+
+    public string HashToken(string token)
+    {
+        var bytes = SHA256.HashData(Encoding.UTF8.GetBytes(token));
+        return Convert.ToBase64String(bytes);
+    }
+
+    public bool VerifyToken(string token, string tokenHash)
+    {
+        var actual = Convert.FromBase64String(HashToken(token));
+        var expected = Convert.FromBase64String(tokenHash);
+        return CryptographicOperations.FixedTimeEquals(actual, expected);
+    }
+
+    public string GenerateToken()
+    {
+        return Convert.ToBase64String(RandomNumberGenerator.GetBytes(32))
+            .Replace("+", "-", StringComparison.Ordinal)
+            .Replace("/", "_", StringComparison.Ordinal)
+            .TrimEnd('=');
     }
 }

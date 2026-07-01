@@ -49,6 +49,11 @@ public sealed class LoginModel : PageModel
         }
 
         AuthSession.SignIn(HttpContext, user);
+        if (user.MustChangePassword)
+        {
+            return RedirectToPage("/ChangePassword");
+        }
+
         return RedirectToPage("/Booking");
     }
 

@@ -41,10 +41,14 @@ public sealed class UserRepository
                 email TEXT NOT NULL UNIQUE COLLATE NOCASE,
                 password_hash TEXT NOT NULL,
                 role TEXT NOT NULL,
-                created_at TEXT NOT NULL
+                created_at TEXT NOT NULL,
+                must_change_password INTEGER NOT NULL DEFAULT 0,
+                password_reset_token_hash TEXT NULL,
+                password_reset_token_expires_at TEXT NULL
             );
             """;
         await command.ExecuteNonQueryAsync();
+        await EnsureUserColumnsAsync(connection);
 
         await EnsureDefaultAdminAsync(connection);
     }
@@ -56,7 +60,7 @@ public sealed class UserRepository
 
         var command = connection.CreateCommand();
         command.CommandText = """
-            SELECT id, email, password_hash, role, created_at
+            SELECT id, email, password_hash, role, created_at, must_change_password, password_reset_token_hash, password_reset_token_expires_at
             FROM app_users
             WHERE email = $email;
             """;
@@ -73,7 +77,7 @@ public sealed class UserRepository
 
         var command = connection.CreateCommand();
         command.CommandText = """
-            SELECT id, email, password_hash, role, created_at
+            SELECT id, email, password_hash, role, created_at, must_change_password, password_reset_token_hash, password_reset_token_expires_at
             FROM app_users
             WHERE id = $id;
             """;
@@ -92,7 +96,7 @@ public sealed class UserRepository
 
         var command = connection.CreateCommand();
         command.CommandText = """
-            SELECT id, email, password_hash, role, created_at
+            SELECT id, email, password_hash, role, created_at, must_change_password, password_reset_token_hash, password_reset_token_expires_at
             FROM app_users
             ORDER BY role ASC, email ASC;
             """;
@@ -115,7 +119,7 @@ public sealed class UserRepository
 
         var command = connection.CreateCommand();
         command.CommandText = """
-            SELECT id, email, password_hash, role, created_at
+            SELECT id, email, password_hash, role, created_at, must_change_password, password_reset_token_hash, password_reset_token_expires_at
             FROM app_users
             WHERE role = $role
             ORDER BY email ASC;
@@ -131,16 +135,16 @@ public sealed class UserRepository
         return admins;
     }
 
-    public async Task<AppUser> CreateAsync(string email, string password, UserRole role)
+    public async Task<AppUser> CreateAsync(string email, string password, UserRole role, bool mustChangePassword = true)
     {
         await using var connection = CreateConnection();
         await connection.OpenAsync();
 
         var command = connection.CreateCommand();
         command.CommandText = """
-            INSERT INTO app_users (email, password_hash, role, created_at)
-            VALUES ($email, $password_hash, $role, $created_at);
-            SELECT id, email, password_hash, role, created_at
+            INSERT INTO app_users (email, password_hash, role, created_at, must_change_password)
+            VALUES ($email, $password_hash, $role, $created_at, $must_change_password);
+            SELECT id, email, password_hash, role, created_at, must_change_password, password_reset_token_hash, password_reset_token_expires_at
             FROM app_users
             WHERE id = last_insert_rowid();
             """;
@@ -148,6 +152,7 @@ public sealed class UserRepository
         command.Parameters.AddWithValue("$password_hash", _passwordHasher.Hash(password));
         command.Parameters.AddWithValue("$role", role.ToString());
         command.Parameters.AddWithValue("$created_at", DateTimeOffset.UtcNow.ToString("O"));
+        command.Parameters.AddWithValue("$must_change_password", mustChangePassword ? 1 : 0);
 
         await using var reader = await command.ExecuteReaderAsync();
         if (!await reader.ReadAsync())
@@ -158,7 +163,7 @@ public sealed class UserRepository
         return ReadUser(reader);
     }
 
-    public async Task SetPasswordAsync(int id, string password)
+    public async Task SetPasswordAsync(int id, string password, bool mustChangePassword = false)
     {
         await using var connection = CreateConnection();
         await connection.OpenAsync();
@@ -166,13 +171,84 @@ public sealed class UserRepository
         var command = connection.CreateCommand();
         command.CommandText = """
             UPDATE app_users
-            SET password_hash = $password_hash
+            SET password_hash = $password_hash,
+                must_change_password = $must_change_password,
+                password_reset_token_hash = NULL,
+                password_reset_token_expires_at = NULL
             WHERE id = $id;
             """;
         command.Parameters.AddWithValue("$id", id);
         command.Parameters.AddWithValue("$password_hash", _passwordHasher.Hash(password));
+        command.Parameters.AddWithValue("$must_change_password", mustChangePassword ? 1 : 0);
 
         await command.ExecuteNonQueryAsync();
+    }
+
+    public async Task<PasswordResetToken?> CreatePasswordResetTokenAsync(string email)
+    {
+        var user = await FindByEmailAsync(email);
+        if (user is null)
+        {
+            return null;
+        }
+
+        var token = _passwordHasher.GenerateToken();
+        var expiresAt = DateTimeOffset.UtcNow.AddHours(2);
+
+        await using var connection = CreateConnection();
+        await connection.OpenAsync();
+
+        var command = connection.CreateCommand();
+        command.CommandText = """
+            UPDATE app_users
+            SET password_reset_token_hash = $token_hash,
+                password_reset_token_expires_at = $expires_at
+            WHERE id = $id;
+            """;
+        command.Parameters.AddWithValue("$id", user.Id);
+        command.Parameters.AddWithValue("$token_hash", _passwordHasher.HashToken(token));
+        command.Parameters.AddWithValue("$expires_at", expiresAt.ToString("O"));
+
+        await command.ExecuteNonQueryAsync();
+
+        return new PasswordResetToken
+        {
+            Token = token,
+            ExpiresAt = expiresAt
+        };
+    }
+
+    public async Task<AppUser?> FindByValidPasswordResetTokenAsync(string token)
+    {
+        await using var connection = CreateConnection();
+        await connection.OpenAsync();
+
+        var command = connection.CreateCommand();
+        command.CommandText = """
+            SELECT id, email, password_hash, role, created_at, must_change_password, password_reset_token_hash, password_reset_token_expires_at
+            FROM app_users
+            WHERE password_reset_token_hash IS NOT NULL
+              AND password_reset_token_expires_at IS NOT NULL;
+            """;
+
+        await using var reader = await command.ExecuteReaderAsync();
+        while (await reader.ReadAsync())
+        {
+            var user = ReadUser(reader);
+            if (user.PasswordResetTokenHash is null ||
+                user.PasswordResetTokenExpiresAt is null ||
+                user.PasswordResetTokenExpiresAt < DateTimeOffset.UtcNow)
+            {
+                continue;
+            }
+
+            if (_passwordHasher.VerifyToken(token, user.PasswordResetTokenHash))
+            {
+                return user;
+            }
+        }
+
+        return null;
     }
 
     public async Task DeleteAsync(int id)
@@ -190,6 +266,11 @@ public sealed class UserRepository
     private async Task EnsureDefaultAdminAsync(SqliteConnection connection)
     {
         var email = NormalizeEmail(_adminOptions.Email);
+        if (string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(_adminOptions.Password))
+        {
+            throw new InvalidOperationException("Default admin email and password must be configured.");
+        }
+
         var existsCommand = connection.CreateCommand();
         existsCommand.CommandText = "SELECT COUNT(*) FROM app_users WHERE email = $email;";
         existsCommand.Parameters.AddWithValue("$email", email);
@@ -202,13 +283,14 @@ public sealed class UserRepository
 
         var insertCommand = connection.CreateCommand();
         insertCommand.CommandText = """
-            INSERT INTO app_users (email, password_hash, role, created_at)
-            VALUES ($email, $password_hash, $role, $created_at);
+            INSERT INTO app_users (email, password_hash, role, created_at, must_change_password)
+            VALUES ($email, $password_hash, $role, $created_at, $must_change_password);
             """;
         insertCommand.Parameters.AddWithValue("$email", email);
         insertCommand.Parameters.AddWithValue("$password_hash", _passwordHasher.Hash(_adminOptions.Password));
         insertCommand.Parameters.AddWithValue("$role", UserRole.Admin.ToString());
         insertCommand.Parameters.AddWithValue("$created_at", DateTimeOffset.UtcNow.ToString("O"));
+        insertCommand.Parameters.AddWithValue("$must_change_password", 1);
 
         await insertCommand.ExecuteNonQueryAsync();
     }
@@ -216,6 +298,40 @@ public sealed class UserRepository
     private SqliteConnection CreateConnection()
     {
         return new SqliteConnection(_connectionString);
+    }
+
+    private static async Task EnsureUserColumnsAsync(SqliteConnection connection)
+    {
+        var existingColumns = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var columnsCommand = connection.CreateCommand();
+        columnsCommand.CommandText = "PRAGMA table_info(app_users);";
+
+        await using (var reader = await columnsCommand.ExecuteReaderAsync())
+        {
+            while (await reader.ReadAsync())
+            {
+                existingColumns.Add(reader.GetString(1));
+            }
+        }
+
+        var migrations = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["must_change_password"] = "ALTER TABLE app_users ADD COLUMN must_change_password INTEGER NOT NULL DEFAULT 0;",
+            ["password_reset_token_hash"] = "ALTER TABLE app_users ADD COLUMN password_reset_token_hash TEXT NULL;",
+            ["password_reset_token_expires_at"] = "ALTER TABLE app_users ADD COLUMN password_reset_token_expires_at TEXT NULL;"
+        };
+
+        foreach (var migration in migrations)
+        {
+            if (existingColumns.Contains(migration.Key))
+            {
+                continue;
+            }
+
+            var alterCommand = connection.CreateCommand();
+            alterCommand.CommandText = migration.Value;
+            await alterCommand.ExecuteNonQueryAsync();
+        }
     }
 
     private static string NormalizeEmail(string email)
@@ -231,7 +347,10 @@ public sealed class UserRepository
             Email = reader.GetString(1),
             PasswordHash = reader.GetString(2),
             Role = Enum.Parse<UserRole>(reader.GetString(3)),
-            CreatedAt = DateTimeOffset.Parse(reader.GetString(4))
+            CreatedAt = DateTimeOffset.Parse(reader.GetString(4)),
+            MustChangePassword = reader.GetInt32(5) == 1,
+            PasswordResetTokenHash = reader.IsDBNull(6) ? null : reader.GetString(6),
+            PasswordResetTokenExpiresAt = reader.IsDBNull(7) ? null : DateTimeOffset.Parse(reader.GetString(7))
         };
     }
 }
