@@ -33,6 +33,10 @@ public sealed class UsersModel : PageModel
         {
             return RedirectToPage("/Login");
         }
+        if (AuthSession.MustChangePassword(HttpContext))
+        {
+            return RedirectToPage("/ChangePassword");
+        }
 
         await LoadAsync();
         return Page();
@@ -43,6 +47,10 @@ public sealed class UsersModel : PageModel
         if (!AuthSession.IsAdmin(HttpContext))
         {
             return RedirectToPage("/Login");
+        }
+        if (AuthSession.MustChangePassword(HttpContext))
+        {
+            return RedirectToPage("/ChangePassword");
         }
 
         ClearModelStateFor(nameof(ResetInput), "UserId", "NewPassword");
@@ -75,6 +83,10 @@ public sealed class UsersModel : PageModel
         {
             return RedirectToPage("/Login");
         }
+        if (AuthSession.MustChangePassword(HttpContext))
+        {
+            return RedirectToPage("/ChangePassword");
+        }
 
         ClearModelStateFor(nameof(CreateInput), "Email", "Password", "Role");
         if (!ModelState.IsValid)
@@ -102,6 +114,10 @@ public sealed class UsersModel : PageModel
         if (!AuthSession.IsAdmin(HttpContext))
         {
             return RedirectToPage("/Login");
+        }
+        if (AuthSession.MustChangePassword(HttpContext))
+        {
+            return RedirectToPage("/ChangePassword");
         }
 
         if (AuthSession.GetUserId(HttpContext) == userId)

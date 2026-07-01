@@ -29,12 +29,17 @@ public sealed class BookingModel : PageModel
 
     public string TodayIso => DateOnly.FromDateTime(DateTime.Today).ToString("O");
     public string TomorrowIso => DateOnly.FromDateTime(DateTime.Today.AddDays(1)).ToString("O");
+    public IReadOnlyList<BookingRequest> Conflicts { get; private set; } = [];
 
     public IActionResult OnGet()
     {
         if (!AuthSession.IsAuthenticated(HttpContext))
         {
             return RedirectToPage("/Login");
+        }
+        if (AuthSession.MustChangePassword(HttpContext))
+        {
+            return RedirectToPage("/ChangePassword");
         }
 
         return Page();
@@ -46,12 +51,18 @@ public sealed class BookingModel : PageModel
         {
             return RedirectToPage("/Login");
         }
+        if (AuthSession.MustChangePassword(HttpContext))
+        {
+            return RedirectToPage("/ChangePassword");
+        }
 
         ValidateRequest();
         if (!ModelState.IsValid)
         {
             return Page();
         }
+
+        Conflicts = await _repository.FindOverlappingAsync(Input.ArrivalDate, Input.DepartureDate);
 
         var request = new BookingRequest
         {
@@ -62,24 +73,25 @@ public sealed class BookingModel : PageModel
             BreakfastIncluded = Input.BreakfastIncluded,
             Comment = Input.Comment,
             Status = BookingStatus.Pending,
+            HasConflict = Conflicts.Count > 0,
             CreatedAt = DateTimeOffset.UtcNow
         };
         var id = await _repository.CreateAsync(request);
         request.Id = id;
 
-        await NotifyAdminsAsync(request);
+        await NotifyAdminsAsync(request, Conflicts);
 
         return RedirectToPage("/Confirmation", new { id });
     }
 
-    private async Task NotifyAdminsAsync(BookingRequest request)
+    private async Task NotifyAdminsAsync(BookingRequest request, IReadOnlyList<BookingRequest> conflicts)
     {
         var admins = await _users.GetAdminsAsync();
         var requesterEmail = AuthSession.GetEmail(HttpContext);
 
         foreach (var admin in admins)
         {
-            await _mailer.SendBookingRequestNotificationAsync(admin, request, requesterEmail);
+            await _mailer.SendBookingRequestNotificationAsync(admin, request, requesterEmail, conflicts);
         }
     }
 

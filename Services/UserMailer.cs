@@ -1,5 +1,8 @@
 using System.Net;
 using System.Net.Mail;
+using System.Net.Mime;
+using System.Text;
+using System.Text.Encodings.Web;
 using Microsoft.Extensions.Options;
 using SleepOps.Models;
 
@@ -18,8 +21,8 @@ public sealed class UserMailer
 
     public async Task SendWelcomeAsync(AppUser user, string plainTextPassword)
     {
-        var subject = "SleepOps Guest Credentials";
-        var body = $"""
+        var subject = "SleepOps access created - password change required";
+        var textBody = $"""
             Hello,
 
             Your SleepOps account has been created.
@@ -29,18 +32,29 @@ public sealed class UserMailer
             Role: {user.Role}
             Portal: {GetPortalUrl()}
 
-            Please treat these Guest Credentials with the seriousness appropriate for internal family hospitality infrastructure.
+            Please sign in and change this initial password.
 
             SleepOps
             """;
 
-        await SendAsync(user.Email, subject, body);
+        var htmlBody = BuildHtml("SleepOps account created", $"""
+            <p>Your SleepOps account has been created.</p>
+            {BuildDefinitionList([
+                ("Email", user.Email),
+                ("Initial password", plainTextPassword),
+                ("Role", user.Role.ToString()),
+                ("Portal", Link(GetPortalUrl(), GetPortalUrl()))
+            ])}
+            <p>Please sign in and change this initial password.</p>
+            """);
+
+        await SendAsync(user.Email, subject, textBody, htmlBody);
     }
 
     public async Task SendPasswordResetAsync(AppUser user, string plainTextPassword)
     {
-        var subject = "SleepOps Guest Credentials updated";
-        var body = $"""
+        var subject = "SleepOps password updated by administrator";
+        var textBody = $"""
             Hello,
 
             Your SleepOps password has been updated by an administrator.
@@ -54,13 +68,59 @@ public sealed class UserMailer
             SleepOps
             """;
 
-        await SendAsync(user.Email, subject, body);
+        var htmlBody = BuildHtml("Password updated", $"""
+            <p>Your SleepOps password has been updated by an administrator.</p>
+            {BuildDefinitionList([
+                ("Email", user.Email),
+                ("Temporary password", plainTextPassword),
+                ("Portal", Link(GetPortalUrl(), GetPortalUrl()))
+            ])}
+            <p>Please sign in and change this temporary password.</p>
+            """);
+
+        await SendAsync(user.Email, subject, textBody, htmlBody);
     }
 
-    public async Task SendBookingRequestNotificationAsync(AppUser admin, BookingRequest request, string? requesterEmail)
+    public async Task SendPasswordResetLinkAsync(AppUser user, PasswordResetToken resetToken)
     {
-        var subject = $"SleepOps approval required: Request #{request.Id}";
-        var body = $"""
+        var resetUrl = GetPortalUrl($"/ResetPassword?token={Uri.EscapeDataString(resetToken.Token)}");
+        var subject = "SleepOps password reset link";
+        var textBody = $"""
+            Hello,
+
+            A password reset was requested for your SleepOps account.
+
+            Reset link: {resetUrl}
+            Expires: {resetToken.ExpiresAt.ToLocalTime():dd MMM yyyy HH:mm}
+
+            If you did not request this, you can ignore this message.
+
+            SleepOps
+            """;
+
+        var htmlBody = BuildHtml("Password reset requested", $"""
+            <p>A password reset was requested for your SleepOps account.</p>
+            {BuildDefinitionList([
+                ("Email", user.Email),
+                ("Reset link", Link(resetUrl, "Reset password")),
+                ("Expires", resetToken.ExpiresAt.ToLocalTime().ToString("dd MMM yyyy HH:mm"))
+            ])}
+            <p>If you did not request this, you can ignore this message.</p>
+            """);
+
+        await SendAsync(user.Email, subject, textBody, htmlBody);
+    }
+
+    public async Task SendBookingRequestNotificationAsync(
+        AppUser admin,
+        BookingRequest request,
+        string? requesterEmail,
+        IReadOnlyList<BookingRequest> conflicts)
+    {
+        var approvalUrl = GetPortalUrl($"/ops?year={request.ArrivalDate.Year}&month={request.ArrivalDate.Month}");
+        var subjectPrefix = conflicts.Count > 0 ? "Conflict warning" : "Approval required";
+        var subject = $"SleepOps {subjectPrefix}: Request #{request.Id}";
+        var textBody = $"""
             Hello,
 
             A new Accommodation Request has entered the Internal Approval Workflow.
@@ -72,27 +132,47 @@ public sealed class UserMailer
             Guest Capacity: {request.GuestCount}
             Breakfast Provisioning: {(request.BreakfastIncluded ? "Included" : "Self-managed")}
             Status: {request.Status}
+            Conflict Warning: {(conflicts.Count > 0 ? "Yes" : "No")}
             Operational Notes: {FormatComment(request.Comment)}
 
-            Operations Console: {GetPortalUrl("/ops")}
+            Operations Console: {approvalUrl}
 
             Please assess bed availability, breakfast logistics and general household mood.
 
             SleepOps
             """;
 
-        await SendAsync(admin.Email, subject, body);
+        var htmlBody = BuildHtml(subjectPrefix, $"""
+            <p>A new Accommodation Request has entered the Internal Approval Workflow.</p>
+            {BuildDefinitionList([
+                ("Request ID", $"#{request.Id}"),
+                ("Submitted by", FormatRequester(requesterEmail)),
+                ("Arrival Date", request.ArrivalDate.ToString("dd MMM yyyy")),
+                ("Departure Date", request.DepartureDate.ToString("dd MMM yyyy")),
+                ("Guest Capacity", request.GuestCount.ToString()),
+                ("Breakfast Provisioning", request.BreakfastIncluded ? "Included" : "Self-managed"),
+                ("Status", request.Status.ToString()),
+                ("Conflict Warning", conflicts.Count > 0 ? "Yes" : "No"),
+                ("Operational Notes", FormatComment(request.Comment)),
+                ("Operations Console", Link(approvalUrl, "Review request"))
+            ])}
+            {BuildConflictList(conflicts)}
+            <p>Please assess bed availability, breakfast logistics and general household mood.</p>
+            """);
+
+        await SendAsync(admin.Email, subject, textBody, htmlBody);
     }
 
-    private async Task SendAsync(string recipientEmail, string subject, string body)
+    private async Task SendAsync(string recipientEmail, string subject, string textBody, string htmlBody)
     {
         if (string.IsNullOrWhiteSpace(_options.Host))
         {
             _logger.LogInformation(
-                "SleepOps email fallback. To={Recipient}; Subject={Subject}; Body={Body}",
+                "SleepOps email fallback. To={Recipient}; Subject={Subject}; Body={Body}; HtmlBody={HtmlBody}",
                 recipientEmail,
                 subject,
-                body);
+                textBody,
+                htmlBody);
             return;
         }
 
@@ -100,8 +180,10 @@ public sealed class UserMailer
         {
             From = new MailAddress(_options.SenderEmail, _options.SenderName),
             Subject = subject,
-            Body = body
+            Body = textBody
         };
+        message.AlternateViews.Add(AlternateView.CreateAlternateViewFromString(textBody, Encoding.UTF8, MediaTypeNames.Text.Plain));
+        message.AlternateViews.Add(AlternateView.CreateAlternateViewFromString(htmlBody, Encoding.UTF8, MediaTypeNames.Text.Html));
         message.To.Add(recipientEmail);
 
         using var client = new SmtpClient(_options.Host, _options.Port)
@@ -140,5 +222,70 @@ public sealed class UserMailer
         return string.IsNullOrWhiteSpace(comment)
             ? "None"
             : comment.Trim();
+    }
+
+    private static string BuildHtml(string title, string body)
+    {
+        return $$"""
+            <!doctype html>
+            <html>
+            <body style="margin:0;background:#0f172a;color:#e5edf8;font-family:Arial,sans-serif;">
+              <div style="max-width:680px;margin:0 auto;padding:28px;">
+                <p style="color:#22d3ee;font-size:12px;font-weight:700;text-transform:uppercase;">SleepOps</p>
+                <h1 style="margin:0 0 18px;font-size:28px;">{{HtmlEncoder.Default.Encode(title)}}</h1>
+                <div style="background:#172033;border:1px solid rgba(255,255,255,.12);border-radius:8px;padding:22px;line-height:1.55;">
+                  {{body}}
+                </div>
+                <p style="color:#94a3b8;font-size:12px;margin-top:18px;">Bed Allocation Service notification</p>
+              </div>
+            </body>
+            </html>
+            """;
+    }
+
+    private static string BuildDefinitionList(IEnumerable<(string Label, string Value)> items)
+    {
+        var builder = new StringBuilder("<dl>");
+        foreach (var item in items)
+        {
+            builder.Append("<dt style=\"color:#94a3b8;font-size:12px;text-transform:uppercase;margin-top:12px;\">")
+                .Append(HtmlEncoder.Default.Encode(item.Label))
+                .Append("</dt><dd style=\"margin:4px 0 0;font-size:16px;\">")
+                .Append(item.Value)
+                .Append("</dd>");
+        }
+
+        builder.Append("</dl>");
+        return builder.ToString();
+    }
+
+    private static string Link(string href, string label)
+    {
+        return $"""<a style="color:#67e8f9;" href="{HtmlEncoder.Default.Encode(href)}">{HtmlEncoder.Default.Encode(label)}</a>""";
+    }
+
+    private static string BuildConflictList(IReadOnlyList<BookingRequest> conflicts)
+    {
+        if (conflicts.Count == 0)
+        {
+            return string.Empty;
+        }
+
+        var builder = new StringBuilder("<h2 style=\"font-size:18px;margin-top:22px;\">Overlapping requests</h2><ul>");
+        foreach (var conflict in conflicts)
+        {
+            builder.Append("<li>#")
+                .Append(conflict.Id)
+                .Append(": ")
+                .Append(HtmlEncoder.Default.Encode(conflict.ArrivalDate.ToString("dd MMM yyyy")))
+                .Append(" - ")
+                .Append(HtmlEncoder.Default.Encode(conflict.DepartureDate.ToString("dd MMM yyyy")))
+                .Append(" (")
+                .Append(HtmlEncoder.Default.Encode(conflict.Status.ToString()))
+                .Append(")</li>");
+        }
+
+        builder.Append("</ul>");
+        return builder.ToString();
     }
 }

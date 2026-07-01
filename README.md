@@ -70,9 +70,13 @@ For Docker, set the password in `.env`:
 DEFAULT_ADMIN_PASSWORD=<a-long-random-password>
 ```
 
-If `Mail:Host` is empty, SleepOps writes outgoing emails to the development log. Once SMTP is configured, new-user, password-reset and admin approval notification emails are sent through SMTP. Passwords are only emailed during creation/reset; the database stores PBKDF2 password hashes.
+If `Mail:Host` is empty, SleepOps writes outgoing emails to the development log. Once SMTP is configured, new-user, password-reset and admin approval notification emails are sent through SMTP as HTML plus plaintext fallback. Passwords are only emailed during creation/admin reset; the database stores PBKDF2 password hashes and password-reset tokens are stored hashed.
+
+Users created by an admin must change their temporary password after first login. Users can also request a password reset link from `/forgotpassword`.
 
 When a new Accommodation Request is submitted, every admin user receives an email with the submitted dates, Guest Capacity, Breakfast Provisioning, notes and a link to the Operations Console.
+
+SleepOps detects overlapping non-rejected Accommodation Requests. Conflicting requests are still accepted for manual approval but are marked in lists, calendars and admin notification emails.
 
 For Docker or other hosted environments, set the public portal link with an environment variable:
 
@@ -100,6 +104,9 @@ NuGet currently reports a vulnerability advisory for the latest available `SQLit
 ## Pages
 
 - `/login` - Guest Credentials screen
+- `/forgotpassword` - password reset request
+- `/resetpassword` - token-based password reset
+- `/changepassword` - authenticated password change
 - `/booking` - Accommodation Request form
 - `/confirmation` - request summary
 - `/myrequests` - personal request and status overview

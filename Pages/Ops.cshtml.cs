@@ -23,6 +23,10 @@ public sealed class OpsModel : PageModel
         {
             return RedirectToPage("/Login");
         }
+        if (AuthSession.MustChangePassword(HttpContext))
+        {
+            return RedirectToPage("/ChangePassword");
+        }
 
         Requests = await _repository.GetAllAsync();
         Calendar = CalendarMonth.Build(ResolveMonth(year, month), Requests);
@@ -34,6 +38,10 @@ public sealed class OpsModel : PageModel
         if (!AuthSession.IsAdmin(HttpContext))
         {
             return RedirectToPage("/Login");
+        }
+        if (AuthSession.MustChangePassword(HttpContext))
+        {
+            return RedirectToPage("/ChangePassword");
         }
 
         if (TryReadRequestId(out var requestId) &&
@@ -50,6 +58,10 @@ public sealed class OpsModel : PageModel
         if (!AuthSession.IsAdmin(HttpContext))
         {
             return RedirectToPage("/Login");
+        }
+        if (AuthSession.MustChangePassword(HttpContext))
+        {
+            return RedirectToPage("/ChangePassword");
         }
 
         if (TryReadRequestId(out var requestId))

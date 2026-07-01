@@ -24,6 +24,10 @@ public sealed class MyRequestsModel : PageModel
         {
             return RedirectToPage("/Login");
         }
+        if (AuthSession.MustChangePassword(HttpContext))
+        {
+            return RedirectToPage("/ChangePassword");
+        }
 
         Requests = await _repository.GetByUserIdAsync(userId.Value);
         Calendar = CalendarMonth.Build(ResolveMonth(year, month), Requests);

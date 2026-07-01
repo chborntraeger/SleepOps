@@ -28,6 +28,13 @@
 
         <div asp-validation-summary="ModelOnly" class="alert alert-danger"></div>
 
+        @if (Model.Conflicts.Count > 0)
+        {
+            <div class="alert alert-warning">
+                Household Capacity Planning detected overlapping non-rejected requests. The request can still be submitted for manual approval.
+            </div>
+        }
+
         <div class="form-grid">
             <div>
                 <label class="form-label" asp-for="Input.ArrivalDate">Arrival Date</label>

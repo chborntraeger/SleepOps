@@ -54,7 +54,7 @@
                     <div class="calendar-events">
                         @foreach (var request in day.Requests)
                         {
-                            <span class="calendar-event status-border-@request.Status.ToString().ToLowerInvariant()">
+                            <span class="calendar-event status-border-@request.Status.ToString().ToLowerInvariant() @(request.HasConflict ? "calendar-event-conflict" : "")">
                                 #@request.Id · @request.GuestCount · @request.Status
                             </span>
                         }
@@ -85,6 +85,10 @@ else
                         <h2>@request.ArrivalDate.ToString("dd MMM yyyy") - @request.DepartureDate.ToString("dd MMM yyyy")</h2>
                     </div>
                     <span class="status-pill status-@request.Status.ToString().ToLowerInvariant()">@request.Status</span>
+                    @if (request.HasConflict)
+                    {
+                        <span class="status-pill status-conflict">Conflict</span>
+                    }
                 </div>
 
                 <div class="request-meta">
