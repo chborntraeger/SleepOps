@@ -1,9 +1,9 @@
-using System.Net;
-using System.Net.Mail;
-using System.Net.Mime;
 using System.Text;
 using System.Text.Encodings.Web;
+using MailKit.Net.Smtp;
+using MailKit.Security;
 using Microsoft.Extensions.Options;
+using MimeKit;
 using SleepOps.Models;
 
 namespace SleepOps.Services;
@@ -203,7 +203,7 @@ public sealed class UserMailer
         if (string.IsNullOrWhiteSpace(_options.Host))
         {
             _logger.LogInformation(
-                "SleepOps email fallback. To={Recipient}; Subject={Subject}; Body={Body}; HtmlBody={HtmlBody}",
+                "SleepOps email fallback because Mail:Host is empty. To={Recipient}; Subject={Subject}; Body={Body}; HtmlBody={HtmlBody}",
                 recipientEmail,
                 subject,
                 textBody,
@@ -211,27 +211,75 @@ public sealed class UserMailer
             return;
         }
 
-        using var message = new MailMessage
-        {
-            From = new MailAddress(_options.SenderEmail, _options.SenderName),
-            Subject = subject,
-            Body = textBody
-        };
-        message.AlternateViews.Add(AlternateView.CreateAlternateViewFromString(textBody, Encoding.UTF8, MediaTypeNames.Text.Plain));
-        message.AlternateViews.Add(AlternateView.CreateAlternateViewFromString(htmlBody, Encoding.UTF8, MediaTypeNames.Text.Html));
-        message.To.Add(recipientEmail);
+        var secureSocketOptions = ResolveSecureSocketOptions();
+        var usernameConfigured = !string.IsNullOrWhiteSpace(_options.Username);
 
-        using var client = new SmtpClient(_options.Host, _options.Port)
-        {
-            EnableSsl = _options.EnableSsl
-        };
+        _logger.LogInformation(
+            "Sending SleepOps email. To={Recipient}; Subject={Subject}; Host={Host}; Port={Port}; SmtpSecurity={SmtpSecurity}; Sender={Sender}; UsernameConfigured={UsernameConfigured}",
+            recipientEmail,
+            subject,
+            _options.Host,
+            _options.Port,
+            secureSocketOptions,
+            _options.SenderEmail,
+            usernameConfigured);
 
-        if (!string.IsNullOrWhiteSpace(_options.Username))
+        var message = new MimeMessage();
+        message.From.Add(new MailboxAddress(_options.SenderName, _options.SenderEmail));
+        message.To.Add(MailboxAddress.Parse(recipientEmail));
+        message.Subject = subject;
+        message.Body = new BodyBuilder
         {
-            client.Credentials = new NetworkCredential(_options.Username, _options.Password);
+            TextBody = textBody,
+            HtmlBody = htmlBody
+        }.ToMessageBody();
+
+        using var client = new SmtpClient();
+        try
+        {
+            await client.ConnectAsync(_options.Host, _options.Port, secureSocketOptions);
+
+            if (usernameConfigured)
+            {
+                await client.AuthenticateAsync(_options.Username, _options.Password);
+            }
+
+            await client.SendAsync(message);
+            await client.DisconnectAsync(true);
+
+            _logger.LogInformation(
+                "SleepOps email sent successfully. To={Recipient}; Subject={Subject}; Host={Host}; Port={Port}; SmtpSecurity={SmtpSecurity}",
+                recipientEmail,
+                subject,
+                _options.Host,
+                _options.Port,
+                secureSocketOptions);
+        }
+        catch (Exception exception)
+        {
+            _logger.LogError(
+                exception,
+                "SleepOps email delivery failed. To={Recipient}; Subject={Subject}; Host={Host}; Port={Port}; SmtpSecurity={SmtpSecurity}; Sender={Sender}; UsernameConfigured={UsernameConfigured}",
+                recipientEmail,
+                subject,
+                _options.Host,
+                _options.Port,
+                secureSocketOptions,
+                _options.SenderEmail,
+                usernameConfigured);
+            throw;
+        }
+    }
+
+    private SecureSocketOptions ResolveSecureSocketOptions()
+    {
+        if (Enum.TryParse<SecureSocketOptions>(_options.SmtpSecurity, ignoreCase: true, out var secureSocketOptions))
+        {
+            return secureSocketOptions;
         }
 
-        await client.SendMailAsync(message);
+        throw new InvalidOperationException(
+            $"Unknown Mail:SmtpSecurity value '{_options.SmtpSecurity}'. Allowed values: None, StartTlsWhenAvailable, StartTls, SslOnConnect.");
     }
 
     private string GetPortalUrl(string path = "")

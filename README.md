@@ -78,7 +78,7 @@ The default admin and mail settings are configured in `appsettings.json`:
 "Mail": {
   "Host": "",
   "Port": 587,
-  "EnableSsl": true,
+  "SmtpSecurity": "StartTlsWhenAvailable",
   "Username": "",
   "Password": "",
   "SenderEmail": "sleepops@localhost",
@@ -95,7 +95,7 @@ For Docker, set the password in `.env`:
 DEFAULT_ADMIN_PASSWORD=<a-long-random-password>
 ```
 
-If `Mail:Host` is empty, SleepOps writes outgoing emails to the development log. Once SMTP is configured, new-user, password-reset and admin approval notification emails are sent through SMTP as HTML plus plaintext fallback. Passwords are only emailed during creation/admin reset; the database stores PBKDF2 password hashes and password-reset tokens are stored hashed.
+If `Mail:Host` is empty, SleepOps writes outgoing emails to the development log. Once SMTP is configured, new-user, password-reset and admin approval notification emails are sent through SMTP as HTML plus plaintext fallback. `Mail:SmtpSecurity` accepts `None`, `StartTlsWhenAvailable`, `StartTls` and `SslOnConnect`; for Docker set `MAIL_SMTP_SECURITY=StartTlsWhenAvailable`. Passwords are only emailed during creation/admin reset; the database stores PBKDF2 password hashes and password-reset tokens are stored hashed.
 
 Users created by an admin must change their temporary password after first login. Users can also request a password reset link from `/forgotpassword`.
 

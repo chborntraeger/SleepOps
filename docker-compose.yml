@@ -13,7 +13,7 @@ services:
       DefaultAdmin__Password: "${DEFAULT_ADMIN_PASSWORD}"
       Mail__Host: "${MAIL_HOST}"
       Mail__Port: "${MAIL_PORT:-587}"
-      Mail__EnableSsl: "${MAIL_ENABLE_SSL:-true}"
+      Mail__SmtpSecurity: "${MAIL_SMTP_SECURITY:-StartTlsWhenAvailable}"
       Mail__Username: "${MAIL_USERNAME}"
       Mail__Password: "${MAIL_PASSWORD}"
       Mail__SenderEmail: "${MAIL_SENDER_EMAIL}"
