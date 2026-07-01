@@ -1,0 +1,46 @@
+@page
+@model SleepOps.Pages.ConfirmationModel
+@{
+    ViewData["Title"] = "Confirmation";
+}
+
+<section class="confirmation">
+    <div class="success-mark">OK</div>
+    <p class="eyebrow">Internal Approval Workflow</p>
+    <h1>Accommodation Request submitted successfully.</h1>
+    <p class="lead">Your request has entered the internal family approval workflow. Final confirmation depends on bed availability, breakfast logistics and general household mood.</p>
+
+    @if (Model.Booking is not null)
+    {
+        <dl class="summary-panel">
+            <div>
+                <dt>Timeframe</dt>
+                <dd>@Model.Booking.ArrivalDate.ToString("dd MMM yyyy") - @Model.Booking.DepartureDate.ToString("dd MMM yyyy")</dd>
+            </div>
+            <div>
+                <dt>Guest Count</dt>
+                <dd>@Model.Booking.GuestCount</dd>
+            </div>
+            <div>
+                <dt>Breakfast Provisioning</dt>
+                <dd>@(Model.Booking.BreakfastIncluded ? "Included" : "Self-managed")</dd>
+            </div>
+            <div>
+                <dt>Status</dt>
+                <dd>@Model.Booking.Status</dd>
+            </div>
+            @if (!string.IsNullOrWhiteSpace(Model.Booking.Comment))
+            {
+                <div class="wide">
+                    <dt>Operational Notes</dt>
+                    <dd>@Model.Booking.Comment</dd>
+                </div>
+            }
+        </dl>
+    }
+
+    <div class="action-row">
+        <a class="btn btn-accent" asp-page="/Booking">Submit another request</a>
+        <a class="btn btn-outline-light" asp-page="/Ops">Open Operations Console</a>
+    </div>
+</section>

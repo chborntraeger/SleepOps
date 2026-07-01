@@ -1,0 +1,83 @@
+﻿@using SleepOps.Services
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"] - SleepOps</title>
+    <script type="importmap"></script>
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/SleepOps.styles.css" asp-append-version="true" />
+</head>
+<body>
+    <header class="app-shell">
+        <nav class="navbar navbar-expand-sm navbar-dark sleepops-nav">
+            <div class="container-fluid app-container">
+                <a class="navbar-brand brand-lockup" asp-area="" asp-page="/Booking">
+                    <span class="brand-mark">S</span>
+                    <span>
+                        <strong>SleepOps</strong>
+                        <small>Enterprise Family Hospitality Management</small>
+                    </span>
+                </a>
+                <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target=".navbar-collapse" aria-controls="navbarSupportedContent"
+                        aria-expanded="false" aria-label="Toggle navigation">
+                    <span class="navbar-toggler-icon"></span>
+                </button>
+                <div class="navbar-collapse collapse justify-content-end">
+                    <ul class="navbar-nav align-items-sm-center gap-sm-2">
+                        <li class="nav-item">
+                            <a class="nav-link" asp-area="" asp-page="/Booking">Request Intake</a>
+                        </li>
+                        @if (AuthSession.IsAuthenticated(Context))
+                        {
+                            <li class="nav-item">
+                                <a class="nav-link" asp-area="" asp-page="/MyRequests">My Requests</a>
+                            </li>
+                            @if (AuthSession.IsAdmin(Context))
+                            {
+                                <li class="nav-item">
+                                    <a class="nav-link" asp-area="" asp-page="/Ops">Operations Console</a>
+                                </li>
+                                <li class="nav-item">
+                                    <a class="nav-link" asp-area="" asp-page="/Users">User Control</a>
+                                </li>
+                            }
+                            <li class="nav-item nav-identity">
+                                @AuthSession.GetEmail(Context)
+                            </li>
+                            <li class="nav-item">
+                                <form method="post" asp-page="/Login" asp-page-handler="Logout">
+                                    <button class="btn btn-outline-light btn-sm" type="submit">Sign out</button>
+                                </form>
+                            </li>
+                        }
+                    </ul>
+                </div>
+            </div>
+        </nav>
+    </header>
+    <div class="container-fluid app-container">
+        <main role="main" class="pb-3">
+            @RenderBody()
+        </main>
+    </div>
+
+    <footer class="footer">
+        <div class="container-fluid app-container d-flex flex-wrap justify-content-between gap-2">
+            <span>Hospitality SLA currently operational</span>
+            <span class="footer-links">
+                <a asp-page="/Impressum">Impressum</a>
+                <span>Bed Allocation Service v1.0</span>
+            </span>
+        </div>
+    </footer>
+
+    <script src="~/lib/jquery/dist/jquery.min.js"></script>
+    <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="~/js/site.js" asp-append-version="true"></script>
+
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

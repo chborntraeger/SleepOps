@@ -1,0 +1,98 @@
+@page
+@using SleepOps.Models
+@using SleepOps.Services
+@model SleepOps.Pages.UsersModel
+@{
+    ViewData["Title"] = "User Control";
+}
+
+<section class="page-header">
+    <div>
+        <p class="eyebrow">User Control</p>
+        <h1>Guest credential registry</h1>
+        <p class="lead">Create users, set passwords and keep the internal hospitality perimeter appropriately overengineered.</p>
+    </div>
+    <div class="metric-panel">
+        <span class="metric-value">@Model.Users.Count</span>
+        <span class="metric-label">Known principals</span>
+    </div>
+</section>
+
+@if (!string.IsNullOrWhiteSpace(Model.StatusMessage))
+{
+    <div class="alert alert-info">@Model.StatusMessage</div>
+}
+
+<section class="grid-two">
+    <form method="post" asp-page-handler="Create" class="panel">
+        <div class="panel-heading">
+            <div>
+                <p class="eyebrow">Provisioning</p>
+                <h2>Create user</h2>
+            </div>
+            <span class="badge-soft">Email dispatch</span>
+        </div>
+
+        <div asp-validation-summary="ModelOnly" class="alert alert-danger"></div>
+
+        <label class="form-label" asp-for="CreateInput.Email">Email Address</label>
+        <input class="form-control form-control-lg" asp-for="CreateInput.Email" type="email" autocomplete="off" />
+        <span class="text-danger" asp-validation-for="CreateInput.Email"></span>
+
+        <label class="form-label mt-3" asp-for="CreateInput.Password">Initial Password</label>
+        <input class="form-control form-control-lg" asp-for="CreateInput.Password" type="text" autocomplete="off" />
+        <span class="text-danger" asp-validation-for="CreateInput.Password"></span>
+
+        <label class="form-label mt-3" asp-for="CreateInput.Role">Role</label>
+        <select class="form-control form-control-lg" asp-for="CreateInput.Role" asp-items="Html.GetEnumSelectList<UserRole>()"></select>
+
+        <button class="btn btn-accent btn-lg mt-4" type="submit">Create User</button>
+    </form>
+
+    <div class="panel">
+        <p class="eyebrow">Mail Handling</p>
+        <h2>Credential delivery</h2>
+        <p>New users receive their initial password by email. If SMTP is not configured, SleepOps writes the email to the development log instead.</p>
+        <p>Password values are only visible during provisioning and reset; the database stores PBKDF2 hashes.</p>
+    </div>
+</section>
+
+<section class="request-list mt-4">
+    @foreach (var user in Model.Users)
+    {
+        <article class="request-card">
+            <div class="request-main">
+                <div>
+                    <p class="eyebrow">Principal #@user.Id</p>
+                    <h2>@user.Email</h2>
+                </div>
+                <span class="status-pill status-@(user.Role == UserRole.Admin ? "approved" : "pending")">@user.Role</span>
+            </div>
+
+            <div class="request-meta">
+                <span>Created @user.CreatedAt.ToLocalTime().ToString("dd MMM yyyy HH:mm")</span>
+                @if (user.Id == AuthSession.GetUserId(HttpContext))
+                {
+                    <span>Current session</span>
+                }
+            </div>
+
+            <div class="user-actions">
+                <form method="post" asp-page-handler="ResetPassword" class="inline-form">
+                    <input type="hidden" asp-for="ResetInput.UserId" value="@user.Id" />
+                    <input class="form-control" asp-for="ResetInput.NewPassword" type="text" placeholder="New password" autocomplete="off" />
+                    <button class="btn btn-sm btn-warning" type="submit">Set Password</button>
+                </form>
+
+                <form method="post" asp-page-handler="Delete">
+                    <input type="hidden" name="userId" value="@user.Id" />
+                    <button class="btn btn-sm btn-outline-light" type="submit" disabled="@(user.Id == AuthSession.GetUserId(HttpContext))">Delete</button>
+                </form>
+            </div>
+        </article>
+    }
+</section>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

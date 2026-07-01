@@ -1,0 +1,89 @@
+# SleepOps
+
+SleepOps is a tiny, overly professional booking portal for private family overnight stays. It provides email/password login, role-based access, an Accommodation Request form, SQLite persistence, user management and an Operations Console for approving, rejecting or deleting requests.
+
+## Requirements
+
+- .NET 10 SDK
+
+## Run
+
+```bash
+dotnet run
+```
+
+Then open the URL printed by .NET, for example `http://localhost:5387`.
+
+## Configuration
+
+The default admin and mail settings are configured in `appsettings.json`:
+
+```json
+"SleepOps": {
+  "DatabasePath": "sleepops.db"
+},
+"DefaultAdmin": {
+  "Email": "admin@sleepops.local",
+  "Password": "ChangeMe-Admin-2026"
+},
+"Mail": {
+  "Host": "",
+  "Port": 587,
+  "EnableSsl": true,
+  "Username": "",
+  "Password": "",
+  "SenderEmail": "sleepops@localhost",
+  "SenderName": "SleepOps",
+  "PortalUrl": "http://localhost:5387"
+}
+```
+
+The default admin is created automatically on startup if no user with that email exists. Change the default password before using the app for anything beyond local fun.
+
+If `Mail:Host` is empty, SleepOps writes outgoing emails to the development log. Once SMTP is configured, new-user, password-reset and admin approval notification emails are sent through SMTP. Passwords are only emailed during creation/reset; the database stores PBKDF2 password hashes.
+
+When a new Accommodation Request is submitted, every admin user receives an email with the submitted dates, Guest Capacity, Breakfast Provisioning, notes and a link to the Operations Console.
+
+For Docker or other hosted environments, set the public portal link with an environment variable:
+
+```bash
+Mail__PortalUrl=https://sleepops.example.test
+```
+
+## Database
+
+SleepOps creates a local SQLite database at `sleepops.db` on startup. Each Accommodation Request stores:
+
+- ID
+- arrival date
+- departure date
+- guest count
+- Breakfast Provisioning flag
+- optional comment
+- status
+- creation date
+
+Users are stored in the same database with email address, role, creation date and password hash.
+
+NuGet currently reports a vulnerability advisory for the latest available `SQLitePCLRaw.lib.e_sqlite3` transitive dependency used by `Microsoft.Data.Sqlite`. Recheck package updates before using SleepOps beyond local private fun.
+
+## Pages
+
+- `/login` - Guest Credentials screen
+- `/booking` - Accommodation Request form
+- `/confirmation` - request summary
+- `/myrequests` - personal request and status overview
+- `/ops` - Operations Console
+- `/users` - admin-only user management
+
+`/ops` and `/myrequests` include a month-by-month calendar view with previous, today and next navigation.
+
+## Possible Future Features
+
+- Email confirmation
+- iCal export
+- Calendar view with occupied days
+- Invite links with forced password change
+- PDF confirmations
+- Automatic rejection on overlapping requests
+- Breakfast statistics

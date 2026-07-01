@@ -1,0 +1,48 @@
+@page
+@model SleepOps.Pages.LoginModel
+@{
+    ViewData["Title"] = "Login";
+}
+
+<section class="login-layout">
+    <div class="login-copy">
+        <p class="eyebrow">Guest Credentials</p>
+        <h1>SleepOps</h1>
+        <p class="lead">Enterprise Family Hospitality Management</p>
+        <div class="status-strip">
+            <span>Bed Allocation Service</span>
+            <span>Breakfast Logistics</span>
+            <span>Household Capacity Planning</span>
+        </div>
+    </div>
+
+    <form method="post" class="panel login-panel">
+        <div class="panel-heading">
+            <div>
+                <p class="eyebrow">Secure Portal</p>
+                <h2>Access request</h2>
+            </div>
+            <span class="badge-soft">SLA green</span>
+        </div>
+
+        @if (!string.IsNullOrWhiteSpace(Model.ErrorMessage))
+        {
+            <div class="alert alert-danger">@Model.ErrorMessage</div>
+        }
+
+        <label class="form-label" asp-for="Email">Email Address</label>
+        <input class="form-control form-control-lg" asp-for="Email" type="email" autocomplete="username" autofocus />
+        <span class="text-danger" asp-validation-for="Email"></span>
+
+        <label class="form-label mt-3" asp-for="Password">Guest Password</label>
+        <input class="form-control form-control-lg" asp-for="Password" type="password" autocomplete="current-password" />
+        <span class="text-danger" asp-validation-for="Password"></span>
+
+        <button class="btn btn-accent btn-lg w-100 mt-4" type="submit">Access Guest Portal</button>
+        <p class="microcopy">Vacuum Cleaner Maintenance Window not currently blocking access.</p>
+    </form>
+</section>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

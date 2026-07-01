@@ -1,0 +1,103 @@
+@page
+@model SleepOps.Pages.MyRequestsModel
+@{
+    ViewData["Title"] = "My Requests";
+    var weekdays = new[] { "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun" };
+}
+
+<section class="page-header">
+    <div>
+        <p class="eyebrow">Accommodation Request Ledger</p>
+        <h1>My requests</h1>
+        <p class="lead">Track the current status of your submitted household capacity proposals.</p>
+    </div>
+    <div class="metric-panel">
+        <span class="metric-value">@Model.Requests.Count</span>
+        <span class="metric-label">Submitted records</span>
+    </div>
+</section>
+
+<section class="calendar-panel panel">
+    <div class="calendar-header">
+        <div>
+            <p class="eyebrow">Monthly Request View</p>
+            <h2>@Model.Calendar.Month.ToString("MMMM yyyy")</h2>
+        </div>
+        <div class="calendar-nav">
+            <a class="btn btn-sm btn-outline-light"
+               asp-page="/MyRequests"
+               asp-route-year="@Model.Calendar.PreviousMonth.Year"
+               asp-route-month="@Model.Calendar.PreviousMonth.Month">Previous</a>
+            <a class="btn btn-sm btn-outline-light"
+               asp-page="/MyRequests"
+               asp-route-year="@DateTime.Today.Year"
+               asp-route-month="@DateTime.Today.Month">Today</a>
+            <a class="btn btn-sm btn-outline-light"
+               asp-page="/MyRequests"
+               asp-route-year="@Model.Calendar.NextMonth.Year"
+               asp-route-month="@Model.Calendar.NextMonth.Month">Next</a>
+        </div>
+    </div>
+
+    <div class="calendar-grid">
+        @foreach (var weekday in weekdays)
+        {
+            <div class="calendar-weekday">@weekday</div>
+        }
+
+        @foreach (var week in Model.Calendar.Weeks)
+        {
+            @foreach (var day in week)
+            {
+                <div class="calendar-day @(day.IsCurrentMonth ? "" : "calendar-day-muted") @(day.IsToday ? "calendar-day-today" : "")">
+                    <div class="calendar-date">@day.Date.Day</div>
+                    <div class="calendar-events">
+                        @foreach (var request in day.Requests)
+                        {
+                            <span class="calendar-event status-border-@request.Status.ToString().ToLowerInvariant()">
+                                #@request.Id · @request.GuestCount · @request.Status
+                            </span>
+                        }
+                    </div>
+                </div>
+            }
+        }
+    </div>
+</section>
+
+@if (Model.Requests.Count == 0)
+{
+    <div class="empty-state panel">
+        <p class="eyebrow">No active records</p>
+        <h2>No Accommodation Requests have entered your personal workflow yet.</h2>
+        <a class="btn btn-accent mt-3" asp-page="/Booking">Submit request</a>
+    </div>
+}
+else
+{
+    <section class="request-list">
+        @foreach (var request in Model.Requests)
+        {
+            <article class="request-card">
+                <div class="request-main">
+                    <div>
+                        <p class="eyebrow">Request #@request.Id</p>
+                        <h2>@request.ArrivalDate.ToString("dd MMM yyyy") - @request.DepartureDate.ToString("dd MMM yyyy")</h2>
+                    </div>
+                    <span class="status-pill status-@request.Status.ToString().ToLowerInvariant()">@request.Status</span>
+                </div>
+
+                <div class="request-meta">
+                    <span>@request.GuestCount Guest Capacity</span>
+                    <span>@(request.BreakfastIncluded ? "Breakfast Logistics required" : "No Breakfast Provisioning")</span>
+                    <span>Submitted @request.CreatedAt.ToLocalTime().ToString("dd MMM yyyy HH:mm")</span>
+                </div>
+
+                @if (!string.IsNullOrWhiteSpace(request.Comment))
+                {
+                    <p class="request-comment">@request.Comment</p>
+                }
+            </article>
+        }
+    </section>
+}
