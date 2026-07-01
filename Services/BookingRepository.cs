@@ -179,6 +179,30 @@ public sealed class BookingRepository
         await command.ExecuteNonQueryAsync();
     }
 
+    public async Task UpdateAsync(BookingRequest request)
+    {
+        await using var connection = CreateConnection();
+        await connection.OpenAsync();
+
+        var command = connection.CreateCommand();
+        command.CommandText = """
+            UPDATE booking_requests
+            SET arrival_date = $arrival_date,
+                departure_date = $departure_date,
+                guest_count = $guest_count,
+                breakfast_included = $breakfast_included,
+                comment = $comment,
+                status = $status,
+                user_id = $user_id,
+                has_conflict = $has_conflict
+            WHERE id = $id;
+            """;
+        command.Parameters.AddWithValue("$id", request.Id);
+        AddRequestParameters(command, request);
+
+        await command.ExecuteNonQueryAsync();
+    }
+
     public async Task DeleteAsync(int id)
     {
         await using var connection = CreateConnection();

@@ -101,6 +101,12 @@ else
                 {
                     <p class="request-comment">@request.Comment</p>
                 }
+
+                <div class="action-row">
+                    <a class="btn btn-sm btn-outline-light"
+                       asp-page="/EditRequest"
+                       asp-route-id="@request.Id">Edit request</a>
+                </div>
             </article>
         }
     </section>

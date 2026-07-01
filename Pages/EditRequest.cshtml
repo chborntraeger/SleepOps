@@ -1,0 +1,95 @@
+@page "{id:int}"
+@model SleepOps.Pages.EditRequestModel
+@{
+    ViewData["Title"] = "Edit Request";
+}
+
+<section class="page-header">
+    <div>
+        <p class="eyebrow">Accommodation Change Control</p>
+        <h1>Edit request</h1>
+        <p class="lead">Adjust your stay parameters. Date changes return the request to Pending and notify the administrators again.</p>
+    </div>
+    <div class="metric-panel">
+        <span class="metric-value">#@Model.ExistingRequest?.Id</span>
+        <span class="metric-label">Request record</span>
+    </div>
+</section>
+
+<section class="grid-two">
+    <form method="post" class="panel booking-form">
+        <div class="panel-heading">
+            <div>
+                <p class="eyebrow">Change Request</p>
+                <h2>Request parameters</h2>
+            </div>
+            <span class="badge-soft">Date changes requeue</span>
+        </div>
+
+        <div asp-validation-summary="ModelOnly" class="alert alert-danger"></div>
+
+        @if (Model.Conflicts.Count > 0)
+        {
+            <div class="alert alert-warning">
+                Household Capacity Planning detected overlapping non-rejected requests. The request was still updated for manual approval.
+            </div>
+        }
+
+        <div class="form-grid">
+            <div>
+                <label class="form-label" asp-for="Input.ArrivalDate">Arrival Date</label>
+                <input class="form-control form-control-lg" asp-for="Input.ArrivalDate" type="date" min="@Model.MinArrivalIso" />
+                <span class="text-danger" asp-validation-for="Input.ArrivalDate"></span>
+            </div>
+            <div>
+                <label class="form-label" asp-for="Input.DepartureDate">Departure Date</label>
+                <input class="form-control form-control-lg" asp-for="Input.DepartureDate" type="date" min="@Model.MinDepartureIso" />
+                <span class="text-danger" asp-validation-for="Input.DepartureDate"></span>
+            </div>
+        </div>
+
+        <div class="form-grid">
+            <div>
+                <label class="form-label" asp-for="Input.GuestCount">Guest Count</label>
+                <input class="form-control form-control-lg" asp-for="Input.GuestCount" type="number" min="1" max="5" />
+                <span class="text-danger" asp-validation-for="Input.GuestCount"></span>
+            </div>
+            <div>
+                <label class="form-label">Breakfast Provisioning</label>
+                <div class="segmented-choice">
+                    <input asp-for="Input.BreakfastIncluded" type="radio" value="true" id="breakfastYes" />
+                    <label for="breakfastYes">Included</label>
+                    <input asp-for="Input.BreakfastIncluded" type="radio" value="false" id="breakfastNo" />
+                    <label for="breakfastNo">Self-managed</label>
+                </div>
+            </div>
+        </div>
+
+        <label class="form-label" asp-for="Input.Comment">Operational Notes</label>
+        <textarea class="form-control" asp-for="Input.Comment" rows="5" placeholder="Pillow preferences, snack diplomacy, unusual breakfast dependencies..."></textarea>
+        <span class="text-danger" asp-validation-for="Input.Comment"></span>
+
+        <div class="action-row mt-4">
+            <button class="btn btn-accent btn-lg" type="submit">Save Changes</button>
+            <a class="btn btn-outline-light btn-lg" asp-page="/MyRequests">Cancel</a>
+        </div>
+    </form>
+
+    <aside class="info-stack">
+        <div class="panel">
+            <p class="eyebrow">Approval Routing</p>
+            <h2>What changes trigger review?</h2>
+            <p>Date changes reset the status to Pending and send the request back into the admin workflow.</p>
+        </div>
+        <div class="panel compact-list">
+            <h2>Current controls</h2>
+            <p><span></span> Departure must be after arrival</p>
+            <p><span></span> Guest Count capped at five</p>
+            <p><span></span> Breakfast and notes keep the current status</p>
+        </div>
+    </aside>
+</section>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

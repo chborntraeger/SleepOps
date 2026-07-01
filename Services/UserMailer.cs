@@ -117,13 +117,48 @@ public sealed class UserMailer
         string? requesterEmail,
         IReadOnlyList<BookingRequest> conflicts)
     {
+        await SendBookingRequestWorkflowNotificationAsync(
+            admin,
+            request,
+            requesterEmail,
+            conflicts,
+            "A new Accommodation Request has entered the Internal Approval Workflow.",
+            "Approval required",
+            "Review request");
+    }
+
+    public async Task SendBookingRequestUpdatedNotificationAsync(
+        AppUser admin,
+        BookingRequest request,
+        string? requesterEmail,
+        IReadOnlyList<BookingRequest> conflicts)
+    {
+        await SendBookingRequestWorkflowNotificationAsync(
+            admin,
+            request,
+            requesterEmail,
+            conflicts,
+            "An Accommodation Request was changed and has re-entered the Internal Approval Workflow.",
+            "Update approval required",
+            "Review updated request");
+    }
+
+    private async Task SendBookingRequestWorkflowNotificationAsync(
+        AppUser admin,
+        BookingRequest request,
+        string? requesterEmail,
+        IReadOnlyList<BookingRequest> conflicts,
+        string intro,
+        string approvalSubject,
+        string actionLabel)
+    {
         var approvalUrl = GetPortalUrl($"/ops?year={request.ArrivalDate.Year}&month={request.ArrivalDate.Month}");
-        var subjectPrefix = conflicts.Count > 0 ? "Conflict warning" : "Approval required";
+        var subjectPrefix = conflicts.Count > 0 ? "Conflict warning" : approvalSubject;
         var subject = $"SleepOps {subjectPrefix}: Request #{request.Id}";
         var textBody = $"""
             Hello,
 
-            A new Accommodation Request has entered the Internal Approval Workflow.
+            {intro}
 
             Request ID: {request.Id}
             Submitted by: {FormatRequester(requesterEmail)}
@@ -143,7 +178,7 @@ public sealed class UserMailer
             """;
 
         var htmlBody = BuildHtml(subjectPrefix, $"""
-            <p>A new Accommodation Request has entered the Internal Approval Workflow.</p>
+            <p>{HtmlEncoder.Default.Encode(intro)}</p>
             {BuildDefinitionList([
                 ("Request ID", $"#{request.Id}"),
                 ("Submitted by", FormatRequester(requesterEmail)),
@@ -154,7 +189,7 @@ public sealed class UserMailer
                 ("Status", request.Status.ToString()),
                 ("Conflict Warning", conflicts.Count > 0 ? "Yes" : "No"),
                 ("Operational Notes", FormatComment(request.Comment)),
-                ("Operations Console", Link(approvalUrl, "Review request"))
+                ("Operations Console", Link(approvalUrl, actionLabel))
             ])}
             {BuildConflictList(conflicts)}
             <p>Please assess bed availability, breakfast logistics and general household mood.</p>
